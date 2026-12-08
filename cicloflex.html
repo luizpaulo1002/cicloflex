@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CicloFlex — Rotina de Estudos Flexível</title>
+  <!-- Tailwind CSS via CDN para estilização rápida e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          boxShadow: {
+            'subtle': '0 1px 2px 0 rgba(0, 0, 0, 0.04)',
+            'card': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Transições suaves e estilo "marcar a lápis" nos quadradinhos */
+    .study-box {
+      position: relative;
+      transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .study-box:active {
+      transform: scale(0.9);
+    }
+    /* Efeito hachurado / marcado a lápis quando concluído */
+    .study-box.checked {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.18),
+        rgba(255, 255, 255, 0.18) 3px,
+        transparent 3px,
+        transparent 6px
+      );
+    }
+    .study-box.checked::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      display: block;
+    }
+    /* Animação discreta para toasts */
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500/20">
+
+  <!-- Cabeçalho Principal Fixo -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Marca -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight truncate">CicloFlex</h1>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 hidden sm:block leading-tight">Rotina de Estudos Flexível</p>
+        </div>
+      </div>
+
+      <!-- Navegação por Abas (Desktop) -->
+      <nav class="hidden md:flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/70 dark:border-zinc-800" aria-label="Navegação principal">
+        <button data-tab="ciclo" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Meu Ciclo</button>
+        <button data-tab="config" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Configurar Matérias</button>
+        <button data-tab="guia" class="tab-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Guia do Método</button>
+      </nav>
+
+      <!-- Ações Rápidas (Backup e Tema) -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-export" title="Exportar Backup (JSON)" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Exportar Backup">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+        </button>
+        <label for="input-import" title="Importar Backup (JSON)" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer" aria-label="Importar Backup">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <input id="input-import" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button id="btn-theme" title="Alternar Modo Claro/Escuro" class="p-2 rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" aria-label="Alternar tema">
+          <!-- Ícone Sol (visível no dark) -->
+          <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Ícone Lua (visível no light) -->
+          <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegação por Abas (Mobile) -->
+    <div class="md:hidden border-t border-zinc-200/70 dark:border-zinc-800/70 px-3 py-2 flex items-center justify-around gap-1 bg-white dark:bg-zinc-950">
+      <button data-tab="ciclo" class="tab-btn flex-1 py-2 px-2 rounded-lg text-xs font-medium text-center transition-all">Meu Ciclo</button>
+      <button data-tab="config" class="tab-btn flex-1 py-2 px-2 rounded-lg text-xs font-medium text-center transition-all">Configurar</button>
+      <button data-tab="guia" class="tab-btn flex-1 py-2 px-2 rounded-lg text-xs font-medium text-center transition-all">Guia</button>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- ==================== ABA 1: MEU CICLO ==================== -->
+    <section id="tab-ciclo" class="tab-panel space-y-6">
+
+      <!-- Painel Superior: Cronômetro + Meta Diária + Resumo do Ciclo -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Card do Cronômetro de Horas Líquidas -->
+        <div class="lg:col-span-7 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 shadow-subtle flex flex-col justify-between gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse hidden" id="timer-dot"></span>
+              <h2 class="text-sm font-semibold text-zinc-800 dark:text-zinc-200 uppercase tracking-wider">Cronômetro de Horas Líquidas</h2>
+            </div>
+            <span class="text-xs text-zinc-500 dark:text-zinc-400">1 quadradinho = 1h líquida</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-2 flex-1 min-w-0">
+              <label for="timer-subject" class="block text-xs font-medium text-zinc-500 dark:text-zinc-400">Matéria em foco</label>
+              <select id="timer-subject" class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                <!-- Preenchido via JS -->
+              </select>
+            </div>
+            <div class="text-center sm:text-right">
+              <div id="timer-display" class="font-mono text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-900 dark:text-white tabular-nums">00:00:00</div>
+              <p id="timer-status" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Pronto para iniciar</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <button id="btn-timer-toggle" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" /></svg>
+              <span>Iniciar</span>
+            </button>
+            <button id="btn-timer-reset" class="px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-sm font-medium transition-colors">
+              Zerar
+            </button>
+            <button id="btn-log-hour" class="flex-1 sm:flex-none sm:ml-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors shadow-sm">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+              <span>Registrar +1h na Matéria</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card da Meta Mínima Diária & Progresso Geral -->
+        <div class="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 shadow-subtle flex flex-col justify-between gap-4">
+          <!-- Meta Diária -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Meta Mínima Diária</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Estabeleça um mínimo e dê o seu máximo.</p>
+              </div>
+              <div class="flex items-center gap-1.5 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded-lg">
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">Meta:</span>
+                <input id="input-daily-goal" type="number" min="1" max="16" step="1" class="w-10 bg-transparent text-sm font-semibold text-center focus:outline-none" />
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">h/dia</span>
+              </div>
+            </div>
+
+            <div class="flex items-end justify-between text-sm">
+              <span class="font-semibold text-zinc-900 dark:text-white"><span id="today-hours">0</span>h estudadas hoje</span>
+              <span id="today-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">Sem culpa, no seu ritmo</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+              <div id="today-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <hr class="border-zinc-200/70 dark:border-zinc-800" />
+
+          <!-- Resumo do Ciclo Atual -->
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Progresso do Ciclo Atual</p>
+              <p class="text-lg font-bold text-zinc-900 dark:text-white"><span id="cycle-done-hours">0</span> / <span id="cycle-total-hours">0</span>h <span id="cycle-percent" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 ml-1">0%</span></p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Ciclos Concluídos</p>
+              <p id="cycles-completed-count" class="text-lg font-bold text-indigo-600 dark:text-indigo-400">0</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aviso Discreto do Método (Revisões & Intercalação) -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/60 rounded-2xl px-4 py-3 text-xs sm:text-sm text-indigo-900 dark:text-indigo-200">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <svg class="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <p>
+            <strong>Dica do Ciclo Flexível:</strong> Revisões rápidas <strong>não entram</strong> na contagem dos quadradinhos. Procure intercalar áreas diferentes (ex: Exatas + Humanas) e estudar 2 a 3 matérias por dia.
+          </p>
+        </div>
+        <button id="btn-reset-cycle" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Resetar Ciclo</span>
+        </button>
+      </div>
+
+      <!-- Grade de Cards das Matérias (Os Quadradinhos) -->
+      <div id="cycle-cards-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Estado Vazio caso não haja matérias -->
+      <div id="empty-cycle-state" class="hidden text-center py-14 px-4 bg-white dark:bg-zinc-900 rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700">
+        <p class="text-base font-semibold text-zinc-800 dark:text-zinc-200">Nenhuma matéria cadastrada ainda</p>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1 mb-4">Vá em "Configurar Matérias" ou carregue um exemplo pronto para começar.</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button onclick="loadPreset('espcex')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">Carregar Exemplo EsPCEx (do vídeo)</button>
+          <button onclick="loadPreset('enem')" class="px-4 py-2 rounded-xl bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-sm font-medium transition-colors">Carregar Exemplo ENEM</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CONFIGURAR MATÉRIAS ==================== -->
+    <section id="tab-config" class="tab-panel hidden space-y-6">
+
+      <!-- Barra Superior: Predefinições & Fator 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Controle do Fator 2 -->
+        <div class="lg:col-span-7 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 shadow-subtle space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">Fator 2 — Carga Horária Base do Ciclo</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Aumente se o ciclo terminar rápido demais; diminua se ficar grande demais.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="input-factor2" type="number" min="20" max="150" value="60" class="w-20 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-center font-mono font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+              <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">horas</span>
+            </div>
+          </div>
+          <input id="slider-factor2" type="range" min="20" max="150" value="60" class="w-full accent-indigo-600 cursor-pointer" />
+          <div class="flex justify-between text-[11px] text-zinc-400">
+            <span>20h (Ciclo curto)</span>
+            <span>60h (Padrão do vídeo)</span>
+            <span>150h (Ciclo extenso)</span>
+          </div>
+        </div>
+
+        <!-- Predefinições Rápidas -->
+        <div class="lg:col-span-5 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 shadow-subtle flex flex-col justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">Predefinições Rápidas</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">Carregue um modelo pronto para testar a fórmula imediatamente.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button onclick="requestLoadPreset('espcex')" class="flex-1 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium transition-colors text-center">
+              Exemplo EsPCEx (vídeo)
+            </button>
+            <button onclick="requestLoadPreset('enem')" class="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm font-medium transition-colors text-center">
+              Exemplo ENEM
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulário para Adicionar / Editar Matéria -->
+      <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-5 shadow-subtle">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="form-title" class="text-base font-semibold text-zinc-900 dark:text-white">Adicionar Nova Matéria</h2>
+          <button id="btn-cancel-edit" class="hidden text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Cancelar edição</button>
+        </div>
+
+        <form id="subject-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
+          <input type="hidden" id="edit-subject-id" />
+
+          <div class="lg:col-span-3">
+            <label for="sub-name" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Nome da Matéria</label>
+            <input id="sub-name" type="text" required placeholder="Ex: Matemática" class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="sub-area" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Área / Categoria</label>
+            <select id="sub-area" class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+              <option value="Exatas">Exatas</option>
+              <option value="Natureza">Natureza</option>
+              <option value="Humanas">Humanas</option>
+              <option value="Linguagens">Linguagens</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="sub-diff" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Dificuldade (1-5)</label>
+            <select id="sub-diff" class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+              <option value="1">1 - Muito Fácil</option>
+              <option value="2">2 - Fácil</option>
+              <option value="3" selected>3 - Mediano</option>
+              <option value="4">4 - Difícil</option>
+              <option value="5">5 - Muito Difícil</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="sub-content" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Conteúdo (1-5)</label>
+            <select id="sub-content" class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+              <option value="1">1 - Muito Pouco</option>
+              <option value="2">2 - Pouco</option>
+              <option value="3" selected>3 - Mediano</option>
+              <option value="4">4 - Muito</option>
+              <option value="5">5 - Muitíssimo</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-1">
+            <label for="sub-weight" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Peso</label>
+            <input id="sub-weight" type="number" step="0.1" min="0.1" max="20" value="1" required class="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+          </div>
+
+          <div class="lg:col-span-2 flex items-end">
+            <button type="submit" id="btn-submit-subject" class="w-full px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors shadow-sm">
+              Adicionar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Tabela de Matérias Cadastradas com Cálculo Detalhado -->
+      <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-subtle overflow-hidden">
+        <div class="px-5 py-4 border-b border-zinc-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-zinc-900 dark:text-white">Matérias no Ciclo</h2>
+          <div class="text-xs text-zinc-500 dark:text-zinc-400">
+            Fator 1 (Soma das pontuações): <strong id="display-factor1" class="text-zinc-900 dark:text-white font-mono">0</strong>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-zinc-50 dark:bg-zinc-950/60 text-xs uppercase tracking-wider text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-zinc-800">
+                <th class="py-3 px-4 font-medium">Matéria</th>
+                <th class="py-3 px-4 font-medium">Área</th>
+                <th class="py-3 px-3 font-medium text-center">Dif.</th>
+                <th class="py-3 px-3 font-medium text-center">Cont.</th>
+                <th class="py-3 px-3 font-medium text-center">Peso</th>
+                <th class="py-3 px-3 font-medium text-center">Pontos</th>
+                <th class="py-3 px-4 font-medium text-center">Horas no Ciclo</th>
+                <th class="py-3 px-4 font-medium text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="config-table-body" class="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+              <!-- Preenchido via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: GUIA DO MÉTODO ==================== -->
+    <section id="tab-guia" class="tab-panel hidden space-y-5">
+      <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-6 shadow-subtle space-y-4">
+        <h2 class="text-xl font-bold text-zinc-900 dark:text-white">Como funciona o Ciclo de Estudos Flexível?</h2>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          Diferente de um cronograma engessado ("segunda 14h matemática, terça 15h história"), que gera culpa e efeito dominó quando ocorre um imprevisto, o <strong>Ciclo de Estudos</strong> funciona como uma lista de metas proporcionais. Você avança no seu ritmo e só reinicia quando fecha todos os quadradinhos.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
+            <h3 class="text-sm font-semibold text-indigo-600 dark:text-indigo-400">1. A Fórmula Matemática</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Cada matéria recebe uma pontuação: <code class="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 font-mono">(Dificuldade + Conteúdo) × Peso</code>. Somando todas, obtemos o <strong>Fator 1</strong>. A carga horária da matéria no ciclo é <code class="px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-800 font-mono">(Pontuação / Fator 1) × Fator 2</code>, arredondado (mínimo 1h).
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
+            <h3 class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">2. Os Quadradinhos (1h Líquida)</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Cada quadradinho representa <strong>1 hora líquida</strong> de estudo focado. Completou todos os quadradinhos de uma matéria? Ela fica marcada como <em>Concluída no Ciclo</em> — evite estudá-la novamente até fechar as outras matérias.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
+            <h3 class="text-sm font-semibold text-amber-600 dark:text-amber-400">3. Intercale Áreas e Sem Culpa</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Tente estudar de <strong>2 a 3 matérias por dia</strong> intercalando áreas (ex: Exatas + Humanas) para descansar o cérebro. Estabeleça uma <strong>Meta Mínima Diária</strong> realista e dê o seu máximo.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/70 dark:border-zinc-800 space-y-1.5">
+            <h3 class="text-sm font-semibold text-rose-600 dark:text-rose-400">4. Revisões & Backup Local</h3>
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              Revisões rápidas não entram na contagem dos quadradinhos. Seus dados ficam salvos automaticamente no navegador (ideal para Netlify). Use os botões de <strong>Exportar/Importar JSON</strong> no topo para sincronizar entre celular e PC.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal de Confirmação Customizado (substitui confirm/alert) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div>
+        <h3 id="modal-title" class="text-base font-bold text-zinc-900 dark:text-white">Confirmar ação</h3>
+        <p id="modal-message" class="text-sm text-zinc-600 dark:text-zinc-400 mt-1"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-sm font-medium transition-colors">Cancelar</button>
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Container de Notificações (Toasts) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO DE ÁREAS (CORES DISTINTAS PARA FACILITAR INTERCALAÇÃO)
+    // =========================================================================
+    const AREA_STYLES = {
+      Exatas: {
+        badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300 border-blue-200 dark:border-blue-800/70',
+        bar: 'bg-blue-500',
+        boxChecked: 'bg-blue-600 border-blue-600 text-white dark:bg-blue-500 dark:border-blue-500',
+        boxHover: 'hover:border-blue-400 dark:hover:border-blue-500'
+      },
+      Natureza: {
+        badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70',
+        bar: 'bg-emerald-500',
+        boxChecked: 'bg-emerald-600 border-emerald-600 text-white dark:bg-emerald-500 dark:border-emerald-500',
+        boxHover: 'hover:border-emerald-400 dark:hover:border-emerald-500'
+      },
+      Humanas: {
+        badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800/70',
+        bar: 'bg-amber-500',
+        boxChecked: 'bg-amber-500 border-amber-500 text-white dark:bg-amber-500 dark:border-amber-500',
+        boxHover: 'hover:border-amber-400 dark:hover:border-amber-500'
+      },
+      Linguagens: {
+        badge: 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border-purple-200 dark:border-purple-800/70',
+        bar: 'bg-purple-500',
+        boxChecked: 'bg-purple-600 border-purple-600 text-white dark:bg-purple-500 dark:border-purple-500',
+        boxHover: 'hover:border-purple-400 dark:hover:border-purple-500'
+      },
+      Outro: {
+        badge: 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700',
+        bar: 'bg-zinc-500',
+        boxChecked: 'bg-zinc-700 border-zinc-700 text-white dark:bg-zinc-500 dark:border-zinc-500',
+        boxHover: 'hover:border-zinc-400 dark:hover:border-zinc-500'
+      }
+    };
+
+    // =========================================================================
+    // PREDEFINIÇÕES (EXEMPLO ESPCEX DO VÍDEO & ENEM)
+    // =========================================================================
+    // EsPCEx calibrada exatamente para: Mat 15, Fis 11, Qui 5, Lit 5, Port 7, Ing 7, Hist 5, Geo 6 com Fator 2 = 60
+    const PRESETS = {
+      espcex: {
+        factor2: 60,
+        subjects: [
+          { id: 'esp-1', name: 'Matemática', area: 'Exatas', difficulty: 5, content: 5, weight: 2.5, checked: [] },
+          { id: 'esp-2', name: 'Física', area: 'Natureza', difficulty: 4, content: 5, weight: 2, checked: [] },
+          { id: 'esp-3', name: 'Química', area: 'Natureza', difficulty: 4, content: 4, weight: 1, checked: [] },
+          { id: 'esp-4', name: 'Literatura', area: 'Linguagens', difficulty: 4, content: 4, weight: 1, checked: [] },
+          { id: 'esp-5', name: 'Português', area: 'Linguagens', difficulty: 3, content: 3, weight: 2, checked: [] },
+          { id: 'esp-6', name: 'Inglês', area: 'Linguagens', difficulty: 4, content: 4, weight: 1.5, checked: [] },
+          { id: 'esp-7', name: 'História', area: 'Humanas', difficulty: 3, content: 5, weight: 1, checked: [] },
+          { id: 'esp-8', name: 'Geografia', area: 'Humanas', difficulty: 5, content: 5, weight: 1, checked: [] }
+        ]
+      },
+      enem: {
+        factor2: 60,
+        subjects: [
+          { id: 'enem-1', name: 'Matemática', area: 'Exatas', difficulty: 4, content: 5, weight: 2, checked: [] },
+          { id: 'enem-2', name: 'Redação', area: 'Linguagens', difficulty: 3, content: 3, weight: 2, checked: [] },
+          { id: 'enem-3', name: 'Física', area: 'Natureza', difficulty: 4, content: 4, weight: 1.5, checked: [] },
+          { id: 'enem-4', name: 'Química', area: 'Natureza', difficulty: 4, content: 4, weight: 1.5, checked: [] },
+          { id: 'enem-5', name: 'Biologia', area: 'Natureza', difficulty: 3, content: 5, weight: 1.5, checked: [] },
+          { id: 'enem-6', name: 'História', area: 'Humanas', difficulty: 3, content: 4, weight: 1, checked: [] },
+          { id: 'enem-7', name: 'Geografia', area: 'Humanas', difficulty: 3, content: 4, weight: 1, checked: [] },
+          { id: 'enem-8', name: 'Linguagens e Cód.', area: 'Linguagens', difficulty: 2, content: 3, weight: 1, checked: [] }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // ESTADO DA APLICAÇÃO & PERSISTÊNCIA (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'cicloflex_state_v1';
+
+    function getTodayDateString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    let state = {
+      subjects: [],
+      factor2: 60,
+      dailyGoal: 2,
+      todayHours: 0,
+      lastStudyDate: getTodayDateString(),
+      cyclesCompleted: 0,
+      theme: 'light',
+      activeTab: 'ciclo'
+    };
+
+    // Estado do Cronômetro (não precisa persistir segundos em andamento, mas mantém fluidez)
+    let timer = {
+      running: false,
+      seconds: 0,
+      intervalId: null,
+      notifiedHour: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+          // Verifica se mudou o dia para zerar o contador de hoje sem culpa
+          const today = getTodayDateString();
+          if (state.lastStudyDate !== today) {
+            state.todayHours = 0;
+            state.lastStudyDate = today;
+          }
+        } else {
+          // Primeiro acesso: carrega o exemplo EsPCEx do vídeo automaticamente
+          state.subjects = JSON.parse(JSON.stringify(PRESETS.espcex.subjects));
+          state.factor2 = PRESETS.espcex.factor2;
+          // Detecta preferência de tema do sistema
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            state.theme = 'dark';
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao carregar dados:', err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Erro ao salvar dados:', err);
+      }
+    }
+
+    // =========================================================================
+    // CÁLCULO EXATO DO CICLO (FÓRMULA DO VÍDEO)
+    // =========================================================================
+    function calculateCycle() {
+      const scores = state.subjects.map(sub => {
+        const score = (Number(sub.difficulty) + Number(sub.content)) * Number(sub.weight);
+        return { ...sub, score };
+      });
+
+      const factor1 = scores.reduce((acc, item) => acc + item.score, 0);
+
+      const calculated = scores.map(item => {
+        const hours = factor1 > 0
+          ? Math.max(1, Math.round((item.score / factor1) * Number(state.factor2)))
+          : 1;
+        // Garante que índices marcados não excedam o novo total de horas
+        const validChecked = (item.checked || []).filter(idx => idx >= 0 && idx < hours);
+        return {
+          ...item,
+          hours,
+          checked: validChecked
+        };
+      });
+
+      return { factor1, items: calculated };
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DA INTERFACE
+    // =========================================================================
+    function applyTheme() {
+      if (state.theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    function setActiveTab(tabName) {
+      state.activeTab = tabName;
+      saveState();
+
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        if (isActive) {
+          btn.classList.add('bg-white', 'dark:bg-zinc-800', 'text-zinc-900', 'dark:text-white', 'shadow-xs');
+          btn.classList.remove('text-zinc-600', 'dark:text-zinc-400', 'hover:text-zinc-900', 'dark:hover:text-white');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-zinc-800', 'text-zinc-900', 'dark:text-white', 'shadow-xs');
+          btn.classList.add('text-zinc-600', 'dark:text-zinc-400', 'hover:text-zinc-900', 'dark:hover:text-white');
+        }
+      });
+    }
+
+    function renderAll() {
+      const { factor1, items } = calculateCycle();
+
+      // Sincroniza checked limpo de volta no state
+      items.forEach((calcItem, i) => {
+        if (state.subjects[i]) state.subjects[i].checked = calcItem.checked;
+      });
+
+      renderCycleTab(items);
+      renderConfigTab(factor1, items);
+      renderTimerSelect(items);
+      renderDailyGoal();
+      saveState();
+    }
+
+    function renderDailyGoal() {
+      const goalInput = document.getElementById('input-daily-goal');
+      const todayHoursEl = document.getElementById('today-hours');
+      const progressBar = document.getElementById('today-progress-bar');
+      const badge = document.getElementById('today-badge');
+
+      goalInput.value = state.dailyGoal;
+      todayHoursEl.textContent = state.todayHours;
+
+      const pct = Math.min(100, Math.round((state.todayHours / Math.max(1, state.dailyGoal)) * 100));
+      progressBar.style.width = `${pct}%`;
+
+      if (state.todayHours >= state.dailyGoal) {
+        badge.textContent = 'Meta mínima batida!';
+        badge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300';
+      } else {
+        badge.textContent = 'Sem culpa, no seu ritmo';
+        badge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300';
+      }
+    }
+
+    function renderTimerSelect(items) {
+      const select = document.getElementById('timer-subject');
+      const prevVal = select.value;
+      select.innerHTML = '';
+
+      if (items.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Adicione matérias primeiro';
+        select.appendChild(opt);
+        return;
+      }
+
+      items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        const done = item.checked.length;
+        opt.textContent = `${item.name} (${done}/${item.hours}h)`;
+        select.appendChild(opt);
+      });
+
+      if (items.some(i => i.id === prevVal)) {
+        select.value = prevVal;
+      }
+    }
+
+    function renderCycleTab(items) {
+      const container = document.getElementById('cycle-cards-container');
+      const emptyState = document.getElementById('empty-cycle-state');
+
+      const totalHours = items.reduce((acc, i) => acc + i.hours, 0);
+      const doneHours = items.reduce((acc, i) => acc + i.checked.length, 0);
+      const pct = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
+
+      document.getElementById('cycle-done-hours').textContent = doneHours;
+      document.getElementById('cycle-total-hours').textContent = totalHours;
+      document.getElementById('cycle-percent').textContent = `${pct}%`;
+      document.getElementById('cycles-completed-count').textContent = state.cyclesCompleted;
+
+      if (items.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      container.innerHTML = items.map(item => {
+        const style = AREA_STYLES[item.area] || AREA_STYLES.Outro;
+        const doneCount = item.checked.length;
+        const isCompleted = doneCount >= item.hours;
+        const progressPct = Math.round((doneCount / item.hours) * 100);
+
+        // Gera os quadradinhos interativos (1 quadradinho = 1h líquida)
+        let boxesHtml = '';
+        for (let i = 0; i < item.hours; i++) {
+          const isChecked = item.checked.includes(i);
+          boxesHtml += `
+            <button
+              type="button"
+              onclick="toggleBox('${item.id}', ${i})"
+              title="${isChecked ? 'Desmarcar' : 'Marcar'} hora ${i + 1} de ${item.name}"
+              aria-label="${item.name} hora ${i + 1}"
+              class="study-box w-8 h-8 sm:w-9 sm:h-9 rounded-lg border text-xs font-mono font-semibold flex items-center justify-center cursor-pointer select-none ${
+                isChecked
+                  ? `checked ${style.boxChecked} shadow-xs`
+                  : `bg-zinc-50 dark:bg-zinc-950 border-zinc-300 dark:border-zinc-700 text-zinc-400 dark:text-zinc-500 ${style.boxHover}`
+              }"
+            >
+              ${isChecked ? '✓' : i + 1}
+            </button>
+          `;
+        }
+
+        return `
+          <article class="rounded-2xl border p-5 transition-all flex flex-col justify-between gap-4 ${
+            isCompleted
+              ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300/80 dark:border-emerald-800/70 shadow-subtle'
+              : 'bg-white dark:bg-zinc-900 border-zinc-200/80 dark:border-zinc-800 shadow-subtle'
+          }">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-semibold text-base text-zinc-900 dark:text-white truncate">${escapeHtml(item.name)}</h3>
+                    ${isCompleted ? `
+                      <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                        Concluída no Ciclo
+                      </span>
+                    ` : ''}
+                  </div>
+                  <span class="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${style.badge}">
+                    ${escapeHtml(item.area)}
+                  </span>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="font-mono text-sm font-semibold ${isCompleted ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-700 dark:text-zinc-300'}">${doneCount}/${item.hours}h</span>
+                </div>
+              </div>
+
+              <!-- Barra de progresso sutil -->
+              <div class="w-full h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300 ${isCompleted ? 'bg-emerald-500' : style.bar}" style="width: ${progressPct}%"></div>
+              </div>
+
+              <!-- Grade de Quadradinhos -->
+              <div class="flex flex-wrap gap-2 pt-1">
+                ${boxesHtml}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderConfigTab(factor1, items) {
+      document.getElementById('input-factor2').value = state.factor2;
+      document.getElementById('slider-factor2').value = Math.min(150, Math.max(20, state.factor2));
+      document.getElementById('display-factor1').textContent = Number(factor1.toFixed(2));
+
+      const tbody = document.getElementById('config-table-body');
+      if (items.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-8 text-center text-zinc-500 dark:text-zinc-400 text-sm">
+              Nenhuma matéria adicionada. Use o formulário acima ou carregue um exemplo.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = items.map(item => {
+        const style = AREA_STYLES[item.area] || AREA_STYLES.Outro;
+        return `
+          <tr class="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors">
+            <td class="py-3 px-4 font-medium text-zinc-900 dark:text-white">${escapeHtml(item.name)}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs font-medium px-2 py-0.5 rounded-md border ${style.badge}">${escapeHtml(item.area)}</span>
+            </td>
+            <td class="py-3 px-3 text-center font-mono text-xs">${item.difficulty}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs">${item.content}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs">${item.weight}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs text-zinc-500 dark:text-zinc-400">${Number(item.score.toFixed(2))}</td>
+            <td class="py-3 px-4 text-center">
+              <span class="inline-block px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono font-semibold text-xs">${item.hours}h</span>
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button onclick="editSubject('${item.id}')" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline mr-3">Editar</button>
+              <button onclick="deleteSubject('${item.id}')" class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline">Remover</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // AÇÕES INTERATIVAS (QUADRADINHOS, MATÉRIAS, RESET)
+    // =========================================================================
+    window.toggleBox = function(subjectId, boxIndex) {
+      const sub = state.subjects.find(s => s.id === subjectId);
+      if (!sub) return;
+      if (!Array.isArray(sub.checked)) sub.checked = [];
+
+      // Garante que a contagem diária esteja sincronizada com a data atual
+      const today = getTodayDateString();
+      if (state.lastStudyDate !== today) {
+        state.todayHours = 0;
+        state.lastStudyDate = today;
+      }
+
+      const pos = sub.checked.indexOf(boxIndex);
+      if (pos >= 0) {
+        sub.checked.splice(pos, 1);
+        // Subtrai 1h do contador de hoje ao desmarcar, garantindo que nunca fique negativo
+        state.todayHours = Math.max(0, state.todayHours - 1);
+      } else {
+        sub.checked.push(boxIndex);
+        // Soma +1h ao contador de hoje ao marcar um quadradinho
+        state.todayHours += 1;
+      }
+
+      renderAll();
+    };
+
+    window.editSubject = function(subjectId) {
+      const sub = state.subjects.find(s => s.id === subjectId);
+      if (!sub) return;
+
+      document.getElementById('edit-subject-id').value = sub.id;
+      document.getElementById('sub-name').value = sub.name;
+      document.getElementById('sub-area').value = sub.area;
+      document.getElementById('sub-diff').value = sub.difficulty;
+      document.getElementById('sub-content').value = sub.content;
+      document.getElementById('sub-weight').value = sub.weight;
+
+      document.getElementById('form-title').textContent = `Editando: ${sub.name}`;
+      document.getElementById('btn-submit-subject').textContent = 'Salvar Alterações';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      document.getElementById('sub-name').focus();
+    };
+
+    window.deleteSubject = function(subjectId) {
+      const sub = state.subjects.find(s => s.id === subjectId);
+      if (!sub) return;
+      openConfirmModal(
+        'Remover matéria',
+        `Tem certeza que deseja remover "${sub.name}" do seu ciclo?`,
+        () => {
+          state.subjects = state.subjects.filter(s => s.id !== subjectId);
+          renderAll();
+          showToast(`"${sub.name}" removida do ciclo.`);
+        }
+      );
+    };
+
+    function resetForm() {
+      document.getElementById('subject-form').reset();
+      document.getElementById('edit-subject-id').value = '';
+      document.getElementById('sub-diff').value = '3';
+      document.getElementById('sub-content').value = '3';
+      document.getElementById('sub-weight').value = '1';
+      document.getElementById('form-title').textContent = 'Adicionar Nova Matéria';
+      document.getElementById('btn-submit-subject').textContent = 'Adicionar';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+    }
+
+    window.loadPreset = function(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      state.subjects = JSON.parse(JSON.stringify(preset.subjects));
+      state.factor2 = preset.factor2;
+      resetForm();
+      renderAll();
+      showToast(presetKey === 'espcex' ? 'Exemplo EsPCEx (do vídeo) carregado!' : 'Exemplo ENEM carregado!');
+    };
+
+    window.requestLoadPreset = function(presetKey) {
+      if (state.subjects.length === 0) {
+        loadPreset(presetKey);
+        return;
+      }
+      openConfirmModal(
+        'Substituir matérias atuais?',
+        'Carregar esta predefinição substituirá sua lista atual de matérias e marcações do ciclo.',
+        () => loadPreset(presetKey)
+      );
+    };
+
+    // =========================================================================
+    // CRONÔMETRO DE HORAS LÍQUIDAS
+    // =========================================================================
+    function formatTime(totalSeconds) {
+      const hrs = Math.floor(totalSeconds / 3600);
+      const mins = Math.floor((totalSeconds % 3600) / 60);
+      const secs = totalSeconds % 60;
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      document.getElementById('timer-display').textContent = formatTime(timer.seconds);
+      const btn = document.getElementById('btn-timer-toggle');
+      const dot = document.getElementById('timer-dot');
+      const status = document.getElementById('timer-status');
+
+      if (timer.running) {
+        btn.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg><span>Pausar</span>`;
+        dot.classList.remove('hidden');
+        status.textContent = 'Contando hora líquida...';
+      } else {
+        btn.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg><span>${timer.seconds > 0 ? 'Continuar' : 'Iniciar'}</span>`;
+        dot.classList.add('hidden');
+        status.textContent = timer.seconds > 0 ? 'Pausado' : 'Pronto para iniciar';
+      }
+    }
+
+    function toggleTimer() {
+      if (state.subjects.length === 0) {
+        showToast('Adicione pelo menos uma matéria antes de iniciar.');
+        return;
+      }
+      if (timer.running) {
+        clearInterval(timer.intervalId);
+        timer.running = false;
+      } else {
+        timer.running = true;
+        timer.intervalId = setInterval(() => {
+          timer.seconds += 1;
+          updateTimerUI();
+          // Aviso ao completar 60 minutos líquidos
+          if (timer.seconds > 0 && timer.seconds % 3600 === 0) {
+            showToast('1 hora líquida completada! Clique em "Registrar +1h" para marcar o quadradinho.');
+          }
+        }, 1000);
+      }
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      clearInterval(timer.intervalId);
+      timer.running = false;
+      timer.seconds = 0;
+      updateTimerUI();
+    }
+
+    function logOneHourToSelectedSubject() {
+      const subjectId = document.getElementById('timer-subject').value;
+      if (!subjectId) {
+        showToast('Selecione uma matéria primeiro.');
+        return;
+      }
+
+      const { items } = calculateCycle();
+      const calcSub = items.find(i => i.id === subjectId);
+      const rawSub = state.subjects.find(s => s.id === subjectId);
+      if (!calcSub || !rawSub) return;
+
+      // Encontra o primeiro quadradinho ainda não marcado
+      let nextIdx = -1;
+      for (let i = 0; i < calcSub.hours; i++) {
+        if (!rawSub.checked.includes(i)) {
+          nextIdx = i;
+          break;
+        }
+      }
+
+      if (nextIdx === -1) {
+        showToast(`"${rawSub.name}" já está concluída neste ciclo! Foque em outra matéria.`);
+        return;
+      }
+
+      rawSub.checked.push(nextIdx);
+      state.lastStudyDate = getTodayDateString();
+      state.todayHours += 1;
+      renderAll();
+      showToast(`+1h registrada em ${rawSub.name}!`);
+
+      // Se o cronômetro já passou de 1h, subtrai 1h; senão zera para o próximo bloco
+      if (timer.seconds >= 3600) {
+        timer.seconds -= 3600;
+      } else {
+        resetTimer();
+      }
+      updateTimerUI();
+    }
+
+    // =========================================================================
+    // BACKUP (EXPORTAR / IMPORTAR JSON)
+    // =========================================================================
+    function exportBackup() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cicloflex-backup-${getTodayDateString()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado com sucesso!');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported.subjects)) {
+            throw new Error('Formato inválido');
+          }
+          state = { ...state, ...imported };
+          applyTheme();
+          setActiveTab(state.activeTab || 'ciclo');
+          renderAll();
+          showToast('Backup importado com sucesso!');
+        } catch (err) {
+          showToast('Arquivo JSON inválido. Verifique o backup selecionado.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // UTILITÁRIOS (MODAL, TOAST, ESCAPE HTML)
+    // =========================================================================
+    let modalConfirmCallback = null;
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modalConfirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalConfirmCallback = null;
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-enter pointer-events-auto bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-zinc-800 dark:border-zinc-200';
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & INICIALIZAÇÃO
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      applyTheme();
+      setActiveTab(state.activeTab || 'ciclo');
+      renderAll();
+      updateTimerUI();
+
+      // Navegação por abas
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      // Alternar tema claro/escuro
+      document.getElementById('btn-theme').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        saveState();
+      });
+
+      // Cronômetro
+      document.getElementById('btn-timer-toggle').addEventListener('click', toggleTimer);
+      document.getElementById('btn-timer-reset').addEventListener('click', resetTimer);
+      document.getElementById('btn-log-hour').addEventListener('click', logOneHourToSelectedSubject);
+
+      // Meta mínima diária
+      document.getElementById('input-daily-goal').addEventListener('change', (e) => {
+        const val = Math.max(1, Math.min(16, parseInt(e.target.value, 10) || 2));
+        state.dailyGoal = val;
+        renderDailyGoal();
+        saveState();
+      });
+
+      // Resetar Ciclo
+      document.getElementById('btn-reset-cycle').addEventListener('click', () => {
+        openConfirmModal(
+          'Resetar Ciclo de Estudos?',
+          'Isso limpará todos os quadradinhos marcados, manterá suas matérias e somará +1 ao contador de Ciclos Concluídos.',
+          () => {
+            state.subjects.forEach(s => { s.checked = []; });
+            state.cyclesCompleted += 1;
+            renderAll();
+            showToast(`Ciclo #${state.cyclesCompleted} concluído! Novo ciclo iniciado.`);
+          }
+        );
+      });
+
+      // Fator 2 (Input numérico e Slider sincronizados)
+      const factorInput = document.getElementById('input-factor2');
+      const factorSlider = document.getElementById('slider-factor2');
+
+      factorInput.addEventListener('input', (e) => {
+        const val = Math.max(10, Math.min(300, parseInt(e.target.value, 10) || 60));
+        state.factor2 = val;
+        factorSlider.value = Math.min(150, Math.max(20, val));
+        renderAll();
+      });
+
+      factorSlider.addEventListener('input', (e) => {
+        state.factor2 = parseInt(e.target.value, 10);
+        factorInput.value = state.factor2;
+        renderAll();
+      });
+
+      // Formulário de Matéria (Adicionar / Editar)
+      document.getElementById('subject-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('edit-subject-id').value;
+        const name = document.getElementById('sub-name').value.trim();
+        const area = document.getElementById('sub-area').value;
+        const difficulty = parseInt(document.getElementById('sub-diff').value, 10);
+        const content = parseInt(document.getElementById('sub-content').value, 10);
+        const weight = parseFloat(document.getElementById('sub-weight').value) || 1;
+
+        if (!name) return;
+
+        if (editId) {
+          const sub = state.subjects.find(s => s.id === editId);
+          if (sub) {
+            sub.name = name;
+            sub.area = area;
+            sub.difficulty = difficulty;
+            sub.content = content;
+            sub.weight = weight;
+            showToast(`"${name}" atualizada!`);
+          }
+        } else {
+          state.subjects.push({
+            id: 'sub-' + Date.now(),
+            name,
+            area,
+            difficulty,
+            content,
+            weight,
+            checked: []
+          });
+          showToast(`"${name}" adicionada ao ciclo!`);
+        }
+
+        resetForm();
+        renderAll();
+      });
+
+      document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
+
+      // Backup JSON
+      document.getElementById('btn-export').addEventListener('click', exportBackup);
+      document.getElementById('input-import').addEventListener('change', importBackup);
+
+      // Modal de confirmação
+      document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => {
+        if (typeof modalConfirmCallback === 'function') modalConfirmCallback();
+        closeConfirmModal();
+      });
+    });
+  </script>
+</body>
+</html>
