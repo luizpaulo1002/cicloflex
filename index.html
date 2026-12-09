@@ -1173,8 +1173,8 @@
         <p style="margin: 0 0 6px; font-weight: 700;">Nenhuma matéria cadastrada</p>
         <p class="muted-sm" style="margin: 0 0 16px;">Adicione suas matérias ou carregue um preset pronto para começar.</p>
         <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
-          <button type="button" id="btn-empty-espcex" class="btn btn-primary btn-sm">Carregar EsPCEx</button>
-          <button type="button" id="btn-empty-enem" class="btn btn-secondary btn-sm">Carregar ENEM</button>
+          <button type="button" id="btn-empty-enem" class="btn btn-primary btn-sm">Preset ENEM</button>
+          <button type="button" id="btn-empty-espcex" class="btn btn-secondary btn-sm">Preset EsPCEx</button>
         </div>
       </div>
     </section>
@@ -1202,10 +1202,10 @@
 
         <div class="card">
           <h2 class="card-title" style="margin-bottom: 6px;">Presets Rápidos</h2>
-          <p class="muted-sm" style="margin: 0;">Carregue modelos prontos baseados no método ou limpe tudo para montar do zero.</p>
+          <p class="muted-sm" style="margin: 0;">Matérias individuais prontas para começar. Ajuste os pesos conforme seu edital/SISU e edite livremente qualquer disciplina.</p>
           <div class="preset-buttons">
-            <button type="button" id="btn-preset-espcex" class="btn btn-primary btn-sm">Carregar EsPCEx</button>
-            <button type="button" id="btn-preset-enem" class="btn btn-secondary btn-sm">Carregar ENEM</button>
+            <button type="button" id="btn-preset-enem" class="btn btn-primary btn-sm">Preset ENEM</button>
+            <button type="button" id="btn-preset-espcex" class="btn btn-secondary btn-sm">Preset EsPCEx</button>
             <button type="button" id="btn-preset-clear" class="btn btn-ghost-danger btn-sm">Limpar Tudo</button>
           </div>
         </div>
@@ -1298,7 +1298,10 @@
       // =======================================================================
       // CONSTANTES & PRESETS (FÓRMULA EXATA DO VÍDEO)
       // =======================================================================
-      const STORAGE_KEY = 'cicloflex_v2_state';
+      const STORAGE_KEY = 'cicloflex_state';
+      const BACKUP_AUTO_KEY = 'cicloflex_backup_auto';
+      const LEGACY_KEYS = ['cicloflex_v2_state', 'cicloflex_v1_state', 'cicloflex_data', 'cicloflex'];
+      const CURRENT_SCHEMA_VERSION = 2;
 
       const PRESETS = {
         espcex: {
@@ -1317,11 +1320,18 @@
         enem: {
           factor2: 60,
           subjects: [
-            { id: 'enem-1', name: 'Matemática', difficulty: 4, content: 5, weight: 2, checked: [] },
-            { id: 'enem-2', name: 'Linguagens', difficulty: 2, content: 3, weight: 1, checked: [] },
-            { id: 'enem-3', name: 'Ciências Humanas', difficulty: 3, content: 4, weight: 1.2, checked: [] },
-            { id: 'enem-4', name: 'Ciências da Natureza', difficulty: 4, content: 5, weight: 1.8, checked: [] },
-            { id: 'enem-5', name: 'Redação', difficulty: 3, content: 3, weight: 2, checked: [] }
+            { id: 'enem-1', name: 'Matemática', difficulty: 4, content: 5, weight: 1, checked: [] },
+            { id: 'enem-2', name: 'Física', difficulty: 4, content: 4, weight: 1, checked: [] },
+            { id: 'enem-3', name: 'Química', difficulty: 3, content: 4, weight: 1, checked: [] },
+            { id: 'enem-4', name: 'Biologia', difficulty: 3, content: 5, weight: 1, checked: [] },
+            { id: 'enem-5', name: 'Português', difficulty: 2, content: 3, weight: 1, checked: [] },
+            { id: 'enem-6', name: 'Literatura', difficulty: 2, content: 2, weight: 1, checked: [] },
+            { id: 'enem-7', name: 'Inglês / Espanhol', difficulty: 2, content: 1, weight: 1, checked: [] },
+            { id: 'enem-8', name: 'História', difficulty: 3, content: 4, weight: 1, checked: [] },
+            { id: 'enem-9', name: 'Geografia', difficulty: 3, content: 4, weight: 1, checked: [] },
+            { id: 'enem-10', name: 'Filosofia', difficulty: 2, content: 2, weight: 1, checked: [] },
+            { id: 'enem-11', name: 'Sociologia', difficulty: 2, content: 2, weight: 1, checked: [] },
+            { id: 'enem-12', name: 'Redação', difficulty: 3, content: 2, weight: 1.5, checked: [] }
           ]
         }
       };
@@ -1330,7 +1340,7 @@
       const MOON_ICON = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>';
 
       // =======================================================================
-      // ESTADO & PERSISTÊNCIA
+      // ESTADO & PERSISTÊNCIA COM MIGRAÇÃO SEGURA
       // =======================================================================
       function getTodayKey() {
         const d = new Date();
@@ -1340,820 +1350,935 @@
       function createDefaultState() {
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         return {
-          subjects: JSON.parse(JSON.stringify(PRESETS.espcex.subjects)),
-          factor2: PRESETS.espcex.factor2,
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+          subjects: JSON.parse(JSON.stringify(PRESETS.enem.subjects)),
+          factor2: PRESETS.enem.factor2,
           dailyGoal: 2,
           todayHours: 0,
-          lastStudyDate: getTodayKey(),
+          lastDate: getTodayKey(),
           cyclesCompleted: 0,
           theme: prefersDark ? 'dark' : 'light',
-          activeTab: 'ciclo'
+          activeTab: 'ciclo',
+          timerSeconds: 0
         };
       }
 
-      let state = createDefaultState();
+      function normalizeSubjects(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        return rawList.map((item, idx) => {
+          const diff = Math.min(5, Math.max(1, parseInt(item && item.difficulty, 10) || 3));
+          const cont = Math.min(5, Math.max(1, parseInt(item && item.content, 10) || 3));
+          const w = Math.max(0.1, Math.min(20, parseFloat(item && item.weight) || 1));
+          let checked = [];
+          if (Array.isArray(item && item.checked)) {
+            checked = item.checked.map(Boolean);
+          } else if (typeof (item && item.completedHours) === 'number' && item.completedHours > 0) {
+            checked = Array(Math.floor(item.completedHours)).fill(true);
+          }
+          return {
+            id: (item && item.id) ? String(item.id) : `sub-${Date.now()}-${idx}`,
+            name: (item && typeof item.name === 'string' && item.name.trim()) ? item.name.trim() : `Matéria ${idx + 1}`,
+            difficulty: diff,
+            content: cont,
+            weight: w,
+            checked
+          };
+        });
+      }
 
-      const timer = {
-        running: false,
-        seconds: 0,
-        intervalId: null
-      };
+      function normalizeState(raw) {
+        const def = createDefaultState();
+        if (!raw || typeof raw !== 'object') return def;
 
-      let modalCallback = null;
+        const today = getTodayKey();
+        const savedDate = typeof raw.lastDate === 'string' ? raw.lastDate : today;
+        const todayHours = savedDate === today ? Math.max(0, Number(raw.todayHours) || 0) : 0;
 
-      function loadState() {
+        return {
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+          subjects: Array.isArray(raw.subjects) ? normalizeSubjects(raw.subjects) : def.subjects,
+          factor2: Math.min(150, Math.max(20, parseInt(raw.factor2, 10) || def.factor2)),
+          dailyGoal: Math.min(16, Math.max(1, parseInt(raw.dailyGoal, 10) || def.dailyGoal)),
+          todayHours,
+          lastDate: today,
+          cyclesCompleted: Math.max(0, parseInt(raw.cyclesCompleted, 10) || 0),
+          theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : def.theme,
+          activeTab: raw.activeTab === 'config' ? 'config' : 'ciclo',
+          timerSeconds: Math.max(0, parseInt(raw.timerSeconds, 10) || 0)
+        };
+      }
+
+      function loadStateWithMigration() {
+        let migratedFromLegacy = false;
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object' && Array.isArray(parsed.subjects)) {
-            state = Object.assign(createDefaultState(), parsed);
-            const today = getTodayKey();
-            if (state.lastStudyDate !== today) {
-              state.todayHours = 0;
-              state.lastStudyDate = today;
+          const currentRaw = localStorage.getItem(STORAGE_KEY);
+          if (currentRaw) {
+            const parsed = JSON.parse(currentRaw);
+            if (!parsed.schemaVersion || parsed.schemaVersion < CURRENT_SCHEMA_VERSION) {
+              try { localStorage.setItem(BACKUP_AUTO_KEY, currentRaw); } catch (_) {}
+            }
+            const normalized = normalizeState(parsed);
+            return { state: normalized, migrated: false };
+          }
+
+          // Procura chaves antigas conhecidas
+          for (const key of LEGACY_KEYS) {
+            const legacyRaw = localStorage.getItem(key);
+            if (legacyRaw) {
+              try {
+                const parsed = JSON.parse(legacyRaw);
+                if (parsed && typeof parsed === 'object' && Array.isArray(parsed.subjects)) {
+                  try { localStorage.setItem(BACKUP_AUTO_KEY, legacyRaw); } catch (_) {}
+                  const normalized = normalizeState(parsed);
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+                  migratedFromLegacy = true;
+                  return { state: normalized, migrated: migratedFromLegacy };
+                }
+              } catch (_) {
+                // Ignora chave inválida
+              }
+            }
+          }
+
+          // Varredura genérica por chaves antigas iniciadas com "cicloflex"
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('cicloflex') && k !== STORAGE_KEY && k !== BACKUP_AUTO_KEY) {
+              const raw = localStorage.getItem(k);
+              try {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && Array.isArray(parsed.subjects)) {
+                  try { localStorage.setItem(BACKUP_AUTO_KEY, raw); } catch (_) {}
+                  const normalized = normalizeState(parsed);
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+                  migratedFromLegacy = true;
+                  return { state: normalized, migrated: migratedFromLegacy };
+                }
+              } catch (_) {}
             }
           }
         } catch (err) {
-          console.error('Erro ao ler localStorage:', err);
+          console.error('Erro ao carregar estado do localStorage:', err);
         }
+
+        const fresh = createDefaultState();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+        } catch (_) {}
+        return { state: fresh, migrated: false };
       }
+
+      const loadResult = loadStateWithMigration();
+      let state = loadResult.state;
 
       function saveState() {
         try {
+          state.schemaVersion = CURRENT_SCHEMA_VERSION;
+          state.lastDate = getTodayKey();
+          state.timerSeconds = timerSeconds;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
-          console.error('Erro ao salvar localStorage:', err);
+          console.error('Erro ao salvar no localStorage:', err);
         }
       }
 
       // =======================================================================
-      // CÁLCULO MATEMÁTICO DO CICLO
+      // UTILITÁRIOS & CÁLCULO DO CICLO
       // =======================================================================
-      function computeCycle() {
-        const factor2 = Math.max(20, Math.min(150, Number(state.factor2) || 60));
-        const scored = state.subjects.map((sub) => {
-          const diff = Math.max(1, Math.min(5, Number(sub.difficulty) || 1));
-          const cont = Math.max(1, Math.min(5, Number(sub.content) || 1));
-          const weight = Math.max(0.1, Number(sub.weight) || 1);
-          const score = (diff + cont) * weight;
-          return { sub, score };
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function computeCycleMetrics() {
+        const scores = state.subjects.map(sub => {
+          const d = Number(sub.difficulty) || 1;
+          const c = Number(sub.content) || 1;
+          const w = Number(sub.weight) || 1;
+          return (d + c) * w;
         });
 
-        const totalScore = scored.reduce((sum, item) => sum + item.score, 0);
+        const totalScore = scores.reduce((acc, v) => acc + v, 0);
 
-        const items = scored.map(({ sub, score }) => {
-          const hours = totalScore > 0
-            ? Math.max(1, Math.round((score / totalScore) * factor2))
-            : 1;
-          const cleanChecked = Array.isArray(sub.checked)
-            ? sub.checked.filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < hours)
-            : [];
-          sub.checked = cleanChecked;
+        const items = state.subjects.map((sub, idx) => {
+          const score = scores[idx];
+          const rawHours = totalScore > 0 ? (score / totalScore) * state.factor2 : 1;
+          const hours = Math.max(1, Math.round(rawHours));
+
+          // Garante que o array checked tenha exatamente o tamanho `hours`
+          if (!Array.isArray(sub.checked)) sub.checked = [];
+          while (sub.checked.length < hours) sub.checked.push(false);
+          if (sub.checked.length > hours) sub.checked = sub.checked.slice(0, hours);
+
+          const doneCount = sub.checked.filter(Boolean).length;
           return {
-            id: sub.id,
-            name: sub.name,
-            difficulty: sub.difficulty,
-            content: sub.content,
-            weight: sub.weight,
+            subject: sub,
             score,
             hours,
-            checked: cleanChecked
+            doneCount,
+            completed: doneCount >= hours && hours > 0
           };
         });
 
-        return { totalScore, items };
+        const totalHours = items.reduce((acc, it) => acc + it.hours, 0);
+        const doneHours = items.reduce((acc, it) => acc + it.doneCount, 0);
+
+        return { totalScore, totalHours, doneHours, items };
+      }
+
+      function hasAnyProgress() {
+        return state.subjects.some(sub => Array.isArray(sub.checked) && sub.checked.some(Boolean));
       }
 
       // =======================================================================
-      // TEMA & MENU DE 3 PONTOS
+      // TOASTS & MODAL DE CONFIRMAÇÃO
       // =======================================================================
+      const toastContainer = document.getElementById('toast-container');
+
+      function showToast(message) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3000);
+      }
+
+      const modalBackdrop = document.getElementById('confirm-modal');
+      const modalTitleEl = document.getElementById('modal-title');
+      const modalMsgEl = document.getElementById('modal-message');
+      const modalCancelBtn = document.getElementById('modal-cancel');
+      const modalConfirmBtn = document.getElementById('modal-confirm');
+      let pendingModalAction = null;
+
+      function openConfirmModal(title, message, onConfirm, options = {}) {
+        modalTitleEl.textContent = title;
+        modalMsgEl.textContent = message;
+        modalConfirmBtn.textContent = options.confirmText || 'Confirmar';
+        modalConfirmBtn.className = options.destructive ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+        pendingModalAction = onConfirm;
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        modalBackdrop.classList.add('hidden');
+        pendingModalAction = null;
+      }
+
+      modalCancelBtn.addEventListener('click', closeConfirmModal);
+      modalBackdrop.addEventListener('click', (e) => {
+        if (e.target === modalBackdrop) closeConfirmModal();
+      });
+      modalConfirmBtn.addEventListener('click', () => {
+        const fn = pendingModalAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      });
+
+      // =======================================================================
+      // TEMA CLARO / ESCURO & MENU 3 PONTOS
+      // =======================================================================
+      const btnMoreMenu = document.getElementById('btn-more-menu');
+      const moreDropdown = document.getElementById('more-dropdown');
+      const menuThemeIcon = document.getElementById('menu-theme-icon');
+      const menuThemeLabel = document.getElementById('menu-theme-label');
+
       function applyTheme() {
         const isDark = state.theme === 'dark';
         document.documentElement.classList.toggle('dark', isDark);
-        const iconEl = document.getElementById('menu-theme-icon');
-        const labelEl = document.getElementById('menu-theme-label');
-        if (iconEl && labelEl) {
-          iconEl.innerHTML = isDark ? SUN_ICON : MOON_ICON;
-          labelEl.textContent = isDark ? 'Modo Claro' : 'Modo Escuro';
-        }
+        menuThemeIcon.innerHTML = isDark ? SUN_ICON : MOON_ICON;
+        menuThemeLabel.textContent = isDark ? 'Modo Claro' : 'Modo Escuro';
+      }
+
+      function toggleDropdown(forceState) {
+        const isOpen = !moreDropdown.classList.contains('hidden');
+        const nextOpen = typeof forceState === 'boolean' ? forceState : !isOpen;
+        moreDropdown.classList.toggle('hidden', !nextOpen);
+        btnMoreMenu.setAttribute('aria-expanded', String(nextOpen));
       }
 
       function closeDropdown() {
-        const dropdown = document.getElementById('more-dropdown');
-        const btn = document.getElementById('btn-more-menu');
-        dropdown.classList.add('hidden');
-        btn.setAttribute('aria-expanded', 'false');
+        toggleDropdown(false);
       }
 
-      function toggleDropdown() {
-        const dropdown = document.getElementById('more-dropdown');
-        const btn = document.getElementById('btn-more-menu');
-        const willOpen = dropdown.classList.contains('hidden');
-        dropdown.classList.toggle('hidden', !willOpen);
-        btn.setAttribute('aria-expanded', String(willOpen));
+      btnMoreMenu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!moreDropdown.contains(e.target) && !btnMoreMenu.contains(e.target)) {
+          closeDropdown();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeDropdown();
+          closeConfirmModal();
+        }
+      });
+
+      document.getElementById('menu-theme').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        saveState();
+        closeDropdown();
+      });
+
+      // =======================================================================
+      // EXPORTAR / IMPORTAR BACKUP & RESET GERAL
+      // =======================================================================
+      document.getElementById('menu-export').addEventListener('click', () => {
+        closeDropdown();
+        try {
+          saveState();
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `cicloflex-backup-${getTodayKey()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup exportado com sucesso!');
+        } catch (err) {
+          showToast('Não foi possível exportar o backup.');
+        }
+      });
+
+      const inputImportFile = document.getElementById('input-import-file');
+      document.getElementById('menu-import').addEventListener('click', () => {
+        closeDropdown();
+        inputImportFile.value = '';
+        inputImportFile.click();
+      });
+
+      inputImportFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.subjects)) {
+              throw new Error('Formato inválido');
+            }
+            stopTimer();
+            state = normalizeState(parsed);
+            timerSeconds = state.timerSeconds || 0;
+            saveState();
+            applyTheme();
+            setActiveTab(state.activeTab);
+            renderAll();
+            showToast('Backup restaurado com sucesso!');
+          } catch (_) {
+            showToast('Arquivo de backup inválido.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function performFactoryReset() {
+        stopTimer();
+        timerSeconds = 0;
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(BACKUP_AUTO_KEY);
+          LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+        } catch (_) {}
+        state = createDefaultState();
+        saveState();
+        applyTheme();
+        setActiveTab('ciclo');
+        renderAll();
+        showToast('Aplicativo restaurado para o padrão ENEM.');
       }
+
+      document.getElementById('menu-factory-reset').addEventListener('click', () => {
+        closeDropdown();
+        openConfirmModal(
+          'Reset Geral',
+          'Isso apagará todo o seu progresso salvo (quadradinhos, horas de hoje, ciclos concluídos, cronômetro e matérias personalizadas) e restaurará o padrão ENEM. Deseja continuar?',
+          performFactoryReset,
+          { destructive: true, confirmText: 'Sim, apagar tudo' }
+        );
+      });
 
       // =======================================================================
       // NAVEGAÇÃO POR ABAS
       // =======================================================================
-      function setActiveTab(tabName) {
-        state.activeTab = tabName === 'config' ? 'config' : 'ciclo';
-        document.getElementById('panel-ciclo').classList.toggle('hidden', state.activeTab !== 'ciclo');
-        document.getElementById('panel-config').classList.toggle('hidden', state.activeTab !== 'config');
+      const panelCiclo = document.getElementById('panel-ciclo');
+      const panelConfig = document.getElementById('panel-config');
+      const tabButtons = document.querySelectorAll('.nav-tab');
 
-        document.querySelectorAll('.nav-tab').forEach((btn) => {
+      function setActiveTab(tab) {
+        state.activeTab = tab === 'config' ? 'config' : 'ciclo';
+        panelCiclo.classList.toggle('hidden', state.activeTab !== 'ciclo');
+        panelConfig.classList.toggle('hidden', state.activeTab !== 'config');
+
+        tabButtons.forEach(btn => {
           btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
         });
 
-        if (state.activeTab === 'ciclo') {
-          renderCycleView();
-        } else {
+        if (state.activeTab === 'config') {
           renderConfigTable();
+        } else {
+          renderCycleView();
         }
         saveState();
       }
 
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+
+      document.getElementById('btn-go-config').addEventListener('click', () => setActiveTab('config'));
+
       // =======================================================================
-      // RENDERIZAÇÃO — ABA MEU CICLO
+      // CRONÔMETRO DE HORAS LÍQUIDAS
       // =======================================================================
-      function renderDailyGoal() {
-        const goalInput = document.getElementById('input-daily-goal');
-        const todayEl = document.getElementById('today-hours');
-        const barEl = document.getElementById('today-progress-bar');
-        const badgeEl = document.getElementById('today-badge');
+      let timerSeconds = state.timerSeconds || 0;
+      let timerInterval = null;
 
-        goalInput.value = state.dailyGoal;
-        todayEl.textContent = state.todayHours;
+      const timerDisplay = document.getElementById('timer-display');
+      const timerStatus = document.getElementById('timer-status');
+      const timerDot = document.getElementById('timer-dot');
+      const btnTimerToggle = document.getElementById('btn-timer-toggle');
+      const btnTimerReset = document.getElementById('btn-timer-reset');
+      const btnLogHour = document.getElementById('btn-log-hour');
+      const timerSubjectSelect = document.getElementById('timer-subject');
 
-        const pct = Math.min(100, Math.round((state.todayHours / Math.max(1, state.dailyGoal)) * 100));
-        barEl.style.width = `${pct}%`;
-
-        if (state.todayHours >= state.dailyGoal) {
-          badgeEl.textContent = 'Meta mínima batida!';
-          badgeEl.className = 'badge badge-success';
-        } else {
-          badgeEl.textContent = 'Sem culpa, no seu ritmo';
-          badgeEl.className = 'badge badge-neutral';
-        }
+      function formatSeconds(totalSec) {
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        return [hrs, mins, secs].map(v => String(v).padStart(2, '0')).join(':');
       }
 
-      function renderTimerSelect(items) {
-        const select = document.getElementById('timer-subject');
-        const prev = select.value;
-        select.innerHTML = '';
+      function updateTimerUI() {
+        timerDisplay.textContent = formatSeconds(timerSeconds);
+        const running = timerInterval !== null;
+        timerDot.classList.toggle('hidden', !running);
+        btnTimerToggle.textContent = running ? 'Pausar' : (timerSeconds > 0 ? 'Continuar' : 'Iniciar');
+        timerStatus.textContent = running ? 'Estudando agora...' : (timerSeconds > 0 ? 'Pausado' : 'Pronto para iniciar');
+      }
 
-        if (items.length === 0) {
-          const opt = document.createElement('option');
-          opt.value = '';
-          opt.textContent = 'Adicione matérias primeiro';
-          select.appendChild(opt);
+      function stopTimer() {
+        if (timerInterval !== null) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        updateTimerUI();
+      }
+
+      btnTimerToggle.addEventListener('click', () => {
+        if (timerInterval !== null) {
+          stopTimer();
+          saveState();
+        } else {
+          timerInterval = setInterval(() => {
+            timerSeconds += 1;
+            updateTimerUI();
+            if (timerSeconds % 5 === 0) saveState();
+          }, 1000);
+          updateTimerUI();
+        }
+      });
+
+      btnTimerReset.addEventListener('click', () => {
+        stopTimer();
+        timerSeconds = 0;
+        updateTimerUI();
+        saveState();
+      });
+
+      btnLogHour.addEventListener('click', () => {
+        const subjectId = timerSubjectSelect.value;
+        if (!subjectId) {
+          showToast('Cadastre ou selecione uma matéria primeiro.');
+          return;
+        }
+        const sub = state.subjects.find(s => s.id === subjectId);
+        if (!sub) return;
+
+        computeCycleMetrics();
+        const nextIdx = sub.checked.findIndex(v => !v);
+        if (nextIdx === -1) {
+          showToast(`"${sub.name}" já está concluída neste ciclo! Escolha outra matéria.`);
           return;
         }
 
-        items.forEach((item) => {
+        toggleBox(sub.id, nextIdx);
+        if (timerSeconds >= 3600) {
+          timerSeconds -= 3600;
+          updateTimerUI();
+          saveState();
+        }
+      });
+
+      window.addEventListener('beforeunload', () => {
+        saveState();
+      });
+
+      // =======================================================================
+      // META DIÁRIA & CONTROLE DOS QUADRADINHOS
+      // =======================================================================
+      const inputDailyGoal = document.getElementById('input-daily-goal');
+      const todayHoursEl = document.getElementById('today-hours');
+      const todayBadgeEl = document.getElementById('today-badge');
+      const todayProgressBar = document.getElementById('today-progress-bar');
+      const cycleDoneEl = document.getElementById('cycle-done-hours');
+      const cycleTotalEl = document.getElementById('cycle-total-hours');
+      const cyclePercentEl = document.getElementById('cycle-percent');
+      const cyclesCompletedEl = document.getElementById('cycles-completed-count');
+
+      inputDailyGoal.addEventListener('change', () => {
+        const val = Math.min(16, Math.max(1, parseInt(inputDailyGoal.value, 10) || 2));
+        state.dailyGoal = val;
+        inputDailyGoal.value = val;
+        saveState();
+        renderDailySummary();
+      });
+
+      function renderDailySummary() {
+        const today = getTodayKey();
+        if (state.lastDate !== today) {
+          state.todayHours = 0;
+          state.lastDate = today;
+        }
+
+        inputDailyGoal.value = state.dailyGoal;
+        todayHoursEl.textContent = state.todayHours;
+
+        const pct = Math.min(100, Math.round((state.todayHours / state.dailyGoal) * 100));
+        todayProgressBar.style.width = `${pct}%`;
+
+        if (state.todayHours >= state.dailyGoal) {
+          todayBadgeEl.textContent = 'Meta mínima batida!';
+          todayBadgeEl.className = 'badge badge-success';
+        } else if (state.todayHours > 0) {
+          const faltam = state.dailyGoal - state.todayHours;
+          todayBadgeEl.textContent = `Falta ${faltam}h para o mínimo`;
+          todayBadgeEl.className = 'badge badge-primary';
+        } else {
+          todayBadgeEl.textContent = 'Sem culpa, no seu ritmo';
+          todayBadgeEl.className = 'badge badge-neutral';
+        }
+
+        const metrics = computeCycleMetrics();
+        cycleDoneEl.textContent = metrics.doneHours;
+        cycleTotalEl.textContent = metrics.totalHours;
+        const cyclePct = metrics.totalHours > 0 ? Math.round((metrics.doneHours / metrics.totalHours) * 100) : 0;
+        cyclePercentEl.textContent = `${cyclePct}%`;
+        cyclesCompletedEl.textContent = state.cyclesCompleted;
+      }
+
+      function toggleBox(subjectId, boxIndex) {
+        const sub = state.subjects.find(s => s.id === subjectId);
+        if (!sub) return;
+
+        computeCycleMetrics();
+        if (boxIndex < 0 || boxIndex >= sub.checked.length) return;
+
+        const today = getTodayKey();
+        if (state.lastDate !== today) {
+          state.todayHours = 0;
+          state.lastDate = today;
+        }
+
+        const wasChecked = Boolean(sub.checked[boxIndex]);
+        sub.checked[boxIndex] = !wasChecked;
+
+        if (!wasChecked) {
+          state.todayHours = (state.todayHours || 0) + 1;
+        } else {
+          state.todayHours = Math.max(0, (state.todayHours || 0) - 1);
+        }
+
+        saveState();
+        renderCycleView();
+
+        const metrics = computeCycleMetrics();
+        if (!wasChecked && metrics.totalHours > 0 && metrics.doneHours === metrics.totalHours) {
+          showToast('Parabéns! Você fechou 100% do ciclo! Clique em "Resetar Ciclo" para iniciar o próximo.');
+        }
+      }
+
+      // Resetar Ciclo (mantém matérias e configurações, limpa quadradinhos)
+      document.getElementById('btn-reset-cycle').addEventListener('click', () => {
+        if (state.subjects.length === 0) {
+          showToast('Não há matérias no ciclo.');
+          return;
+        }
+
+        const metrics = computeCycleMetrics();
+        const isFull = metrics.totalHours > 0 && metrics.doneHours === metrics.totalHours;
+        const msg = isFull
+          ? 'Você concluiu 100% das horas deste ciclo! Deseja contabilizar +1 ciclo concluído e desmarcar todos os quadradinhos para começar o próximo?'
+          : 'Isso vai desmarcar todos os quadradinhos do ciclo atual (sem apagar suas matérias nem suas horas de hoje). Deseja continuar?';
+
+        openConfirmModal(
+          isFull ? 'Concluir e Resetar Ciclo' : 'Resetar Ciclo Atual',
+          msg,
+          () => {
+            if (isFull) {
+              state.cyclesCompleted += 1;
+            }
+            state.subjects.forEach(sub => {
+              sub.checked = sub.checked.map(() => false);
+            });
+            saveState();
+            renderCycleView();
+            showToast(isFull ? 'Ciclo concluído e reiniciado! Bora para o próximo!' : 'Quadradinhos do ciclo resetados.');
+          },
+          { confirmText: isFull ? 'Concluir e Resetar' : 'Resetar Ciclo' }
+        );
+      });
+
+      // =======================================================================
+      // RENDERIZAÇÃO: ABA MEU CICLO
+      // =======================================================================
+      const cycleCardsGrid = document.getElementById('cycle-cards-grid');
+      const emptyCycleState = document.getElementById('empty-cycle-state');
+
+      function renderTimerSelect() {
+        const previousVal = timerSubjectSelect.value;
+        timerSubjectSelect.innerHTML = '';
+
+        if (state.subjects.length === 0) {
           const opt = document.createElement('option');
-          opt.value = item.id;
-          opt.textContent = `${item.name} (${item.checked.length}/${item.hours}h)`;
-          select.appendChild(opt);
+          opt.value = '';
+          opt.textContent = 'Nenhuma matéria cadastrada';
+          timerSubjectSelect.appendChild(opt);
+          return;
+        }
+
+        const metrics = computeCycleMetrics();
+        metrics.items.forEach(({ subject, doneCount, hours, completed }) => {
+          const opt = document.createElement('option');
+          opt.value = subject.id;
+          opt.textContent = completed
+            ? `${subject.name} (Concluída ${doneCount}/${hours}h)`
+            : `${subject.name} (${doneCount}/${hours}h)`;
+          timerSubjectSelect.appendChild(opt);
         });
 
-        if (items.some((i) => i.id === prev)) {
-          select.value = prev;
+        if (previousVal && state.subjects.some(s => s.id === previousVal)) {
+          timerSubjectSelect.value = previousVal;
+        } else {
+          const firstOpen = metrics.items.find(it => !it.completed);
+          timerSubjectSelect.value = firstOpen ? firstOpen.subject.id : state.subjects[0].id;
         }
       }
 
       function renderCycleView() {
-        const { items } = computeCycle();
-        renderDailyGoal();
-        renderTimerSelect(items);
+        renderDailySummary();
+        renderTimerSelect();
 
-        const totalHours = items.reduce((s, i) => s + i.hours, 0);
-        const doneHours = items.reduce((s, i) => s + i.checked.length, 0);
-        const pct = totalHours > 0 ? Math.round((doneHours / totalHours) * 100) : 0;
-
-        document.getElementById('cycle-done-hours').textContent = doneHours;
-        document.getElementById('cycle-total-hours').textContent = totalHours;
-        document.getElementById('cycle-percent').textContent = `${pct}%`;
-        document.getElementById('cycles-completed-count').textContent = state.cyclesCompleted;
-
-        const grid = document.getElementById('cycle-cards-grid');
-        const empty = document.getElementById('empty-cycle-state');
-
-        if (items.length === 0) {
-          grid.innerHTML = '';
-          empty.classList.remove('hidden');
+        const metrics = computeCycleMetrics();
+        if (metrics.items.length === 0) {
+          cycleCardsGrid.innerHTML = '';
+          emptyCycleState.classList.remove('hidden');
           return;
         }
 
-        empty.classList.add('hidden');
-        grid.innerHTML = items.map((item) => {
-          const done = item.checked.length;
-          const isDone = done >= item.hours;
-          const pctItem = Math.round((done / item.hours) * 100);
+        emptyCycleState.classList.add('hidden');
+        cycleCardsGrid.innerHTML = metrics.items.map(({ subject, hours, doneCount, completed }) => {
+          const boxesHtml = subject.checked.map((isChecked, idx) => `
+            <button
+              type="button"
+              class="study-box${isChecked ? ' checked' : ''}"
+              data-subject-id="${escapeHtml(subject.id)}"
+              data-box-index="${idx}"
+              aria-pressed="${isChecked}"
+              title="${isChecked ? 'Desmarcar' : 'Marcar'} hora ${idx + 1} de ${escapeHtml(subject.name)}"
+            >${idx + 1}</button>
+          `).join('');
 
-          let boxesHtml = '';
-          for (let i = 0; i < item.hours; i++) {
-            const isChecked = item.checked.includes(i);
-            boxesHtml += `
-              <button
-                type="button"
-                class="study-box ${isChecked ? 'checked' : ''}"
-                data-action="toggle-box"
-                data-subject-id="${escapeHtml(item.id)}"
-                data-box-index="${i}"
-                aria-pressed="${isChecked}"
-                title="${isChecked ? 'Desmarcar' : 'Marcar'} hora ${i + 1} de ${escapeHtml(item.name)}"
-              >${isChecked ? '✓' : i + 1}</button>
-            `;
-          }
+          const statusBadge = completed
+            ? '<span class="badge badge-success">Concluída no Ciclo</span>'
+            : `<span class="muted-sm">Peso ${subject.weight} · Dif ${subject.difficulty} · Cont ${subject.content}</span>`;
 
           return `
-            <article class="subject-card ${isDone ? 'completed' : ''}">
+            <article class="subject-card${completed ? ' completed' : ''}">
               <div class="subject-card-head">
                 <div>
-                  <h3 class="subject-name">${escapeHtml(item.name)}</h3>
-                  ${isDone ? '<span class="badge badge-success" style="margin-top: 5px;">Concluída no Ciclo</span>' : ''}
+                  <h3 class="subject-name">${escapeHtml(subject.name)}</h3>
+                  <div style="margin-top: 4px;">${statusBadge}</div>
                 </div>
-                <span class="subject-hours">${done}/${item.hours}h</span>
+                <span class="subject-hours">${doneCount}/${hours}h</span>
               </div>
-
-              <div class="progress-track">
-                <div class="progress-fill" style="width: ${pctItem}%; background: ${isDone ? 'var(--success)' : 'var(--primary)'};"></div>
-              </div>
-
               <div class="boxes-wrap">${boxesHtml}</div>
             </article>
           `;
         }).join('');
       }
 
-      // =======================================================================
-      // RENDERIZAÇÃO — ABA CONFIGURAR MATÉRIAS (SEM PERDER FOCO)
-      // =======================================================================
-      function updateConfigCalculatedBadges() {
-        const { totalScore, items } = computeCycle();
-        document.getElementById('display-total-score').textContent = Number(totalScore.toFixed(2));
+      // Delegação de cliques nos quadradinhos
+      cycleCardsGrid.addEventListener('click', (e) => {
+        const box = e.target.closest('.study-box');
+        if (!box) return;
+        const subjectId = box.dataset.subjectId;
+        const boxIndex = parseInt(box.dataset.boxIndex, 10);
+        if (subjectId && !Number.isNaN(boxIndex)) {
+          toggleBox(subjectId, boxIndex);
+        }
+      });
 
-        items.forEach((item) => {
-          const badge = document.querySelector(`[data-hours-badge="${CSS.escape(item.id)}"]`);
-          if (badge) {
-            badge.textContent = `${item.hours}h`;
-          }
-        });
+      // =======================================================================
+      // ABA CONFIGURAR MATÉRIAS (FATOR 2, PRESETS, ADIÇÃO & EDIÇÃO DIRETA)
+      // =======================================================================
+      const inputFactor2 = document.getElementById('input-factor2');
+      const sliderFactor2 = document.getElementById('slider-factor2');
+      const displayTotalScore = document.getElementById('display-total-score');
+      const configTableBody = document.getElementById('config-table-body');
+      const formAddSubject = document.getElementById('form-add-subject');
+
+      function updateFactor2(rawVal) {
+        const val = Math.min(150, Math.max(20, parseInt(rawVal, 10) || 60));
+        state.factor2 = val;
+        inputFactor2.value = val;
+        sliderFactor2.value = val;
+        saveState();
+        updateTableHoursOnly();
+        renderDailySummary();
+      }
+
+      sliderFactor2.addEventListener('input', (e) => updateFactor2(e.target.value));
+      inputFactor2.addEventListener('change', (e) => updateFactor2(e.target.value));
+
+      function applyPreset(presetKey) {
+        const preset = PRESETS[presetKey];
+        if (!preset) return;
+        const label = presetKey === 'enem' ? 'ENEM' : 'EsPCEx';
+
+        const doApply = () => {
+          state.factor2 = preset.factor2;
+          state.subjects = JSON.parse(JSON.stringify(preset.subjects));
+          saveState();
+          renderAll();
+          showToast(`Preset ${label} carregado!`);
+        };
+
+        if (hasAnyProgress()) {
+          openConfirmModal(
+            `Carregar Preset ${label}`,
+            'Você já tem horas marcadas no ciclo atual. Carregar este preset substituirá a lista de matérias e o progresso do ciclo atual. Deseja continuar?',
+            doApply,
+            { confirmText: 'Carregar Preset' }
+          );
+        } else {
+          doApply();
+        }
+      }
+
+      document.getElementById('btn-preset-enem').addEventListener('click', () => applyPreset('enem'));
+      document.getElementById('btn-preset-espcex').addEventListener('click', () => applyPreset('espcex'));
+      document.getElementById('btn-empty-enem').addEventListener('click', () => applyPreset('enem'));
+      document.getElementById('btn-empty-espcex').addEventListener('click', () => applyPreset('espcex'));
+
+      document.getElementById('btn-preset-clear').addEventListener('click', () => {
+        if (state.subjects.length === 0) return;
+        openConfirmModal(
+          'Limpar todas as matérias',
+          'Deseja remover todas as matérias da lista para montar seu ciclo do zero?',
+          () => {
+            state.subjects = [];
+            saveState();
+            renderAll();
+            showToast('Lista de matérias limpa.');
+          },
+          { destructive: true, confirmText: 'Limpar Tudo' }
+        );
+      });
+
+      formAddSubject.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('new-name');
+        const diffInput = document.getElementById('new-diff');
+        const contInput = document.getElementById('new-content');
+        const weightInput = document.getElementById('new-weight');
+
+        const name = nameInput.value.trim();
+        if (!name) return;
+
+        const newSub = {
+          id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          difficulty: Math.min(5, Math.max(1, parseInt(diffInput.value, 10) || 3)),
+          content: Math.min(5, Math.max(1, parseInt(contInput.value, 10) || 3)),
+          weight: Math.max(0.1, Math.min(20, parseFloat(weightInput.value) || 1)),
+          checked: []
+        };
+
+        state.subjects.push(newSub);
+        saveState();
+        nameInput.value = '';
+        nameInput.focus();
+        renderConfigTable();
+        renderDailySummary();
+        renderTimerSelect();
+        showToast(`Matéria "${name}" adicionada!`);
+      });
+
+      function buildLevelOptions(selectedVal) {
+        return [1, 2, 3, 4, 5].map(n =>
+          `<option value="${n}"${Number(selectedVal) === n ? ' selected' : ''}>${n}</option>`
+        ).join('');
       }
 
       function renderConfigTable() {
-        const { totalScore, items } = computeCycle();
-        document.getElementById('input-factor2').value = state.factor2;
-        document.getElementById('slider-factor2').value = Math.max(20, Math.min(150, state.factor2));
-        document.getElementById('display-total-score').textContent = Number(totalScore.toFixed(2));
+        inputFactor2.value = state.factor2;
+        sliderFactor2.value = state.factor2;
 
-        const tbody = document.getElementById('config-table-body');
-        if (items.length === 0) {
-          tbody.innerHTML = `
+        const metrics = computeCycleMetrics();
+        displayTotalScore.textContent = metrics.totalScore.toFixed(1);
+
+        if (metrics.items.length === 0) {
+          configTableBody.innerHTML = `
             <tr>
               <td colspan="6" style="text-align: center; padding: 28px; color: var(--text-muted);">
-                Nenhuma matéria cadastrada. Use o formulário acima ou carregue um preset.
+                Nenhuma matéria cadastrada. Adicione acima ou escolha um preset.
               </td>
             </tr>
           `;
           return;
         }
 
-        tbody.innerHTML = items.map((item) => {
-          const diffOptions = [1, 2, 3, 4, 5].map((n) =>
-            `<option value="${n}" ${Number(item.difficulty) === n ? 'selected' : ''}>${n}</option>`
-          ).join('');
-          const contOptions = [1, 2, 3, 4, 5].map((n) =>
-            `<option value="${n}" ${Number(item.content) === n ? 'selected' : ''}>${n}</option>`
-          ).join('');
-
-          return `
-            <tr data-row-id="${escapeHtml(item.id)}">
-              <td>
-                <input
-                  type="text"
-                  class="input inline-input"
-                  data-field="name"
-                  data-subject-id="${escapeHtml(item.id)}"
-                  value="${escapeHtml(item.name)}"
-                  aria-label="Nome da matéria"
-                />
-              </td>
-              <td>
-                <select
-                  class="select inline-input"
-                  data-field="difficulty"
-                  data-subject-id="${escapeHtml(item.id)}"
-                  aria-label="Dificuldade"
-                >${diffOptions}</select>
-              </td>
-              <td>
-                <select
-                  class="select inline-input"
-                  data-field="content"
-                  data-subject-id="${escapeHtml(item.id)}"
-                  aria-label="Conteúdo"
-                >${contOptions}</select>
-              </td>
-              <td style="text-align: center;">
-                <input
-                  type="number"
-                  class="input inline-input inline-num"
-                  step="0.1"
-                  min="0.1"
-                  max="20"
-                  data-field="weight"
-                  data-subject-id="${escapeHtml(item.id)}"
-                  value="${item.weight}"
-                  aria-label="Peso"
-                />
-              </td>
-              <td style="text-align: center;">
-                <span class="hours-badge" data-hours-badge="${escapeHtml(item.id)}">${item.hours}h</span>
-              </td>
-              <td style="text-align: right;">
-                <button
-                  type="button"
-                  class="btn btn-ghost-danger"
-                  data-action="remove-subject"
-                  data-subject-id="${escapeHtml(item.id)}"
-                  title="Remover matéria"
-                  aria-label="Remover ${escapeHtml(item.name)}"
-                >
-                  <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              </td>
-            </tr>
-          `;
-        }).join('');
+        configTableBody.innerHTML = metrics.items.map(({ subject, hours }) => `
+          <tr data-subject-id="${escapeHtml(subject.id)}">
+            <td>
+              <input
+                type="text"
+                class="input inline-input"
+                data-field="name"
+                value="${escapeHtml(subject.name)}"
+                aria-label="Nome da matéria"
+              />
+            </td>
+            <td>
+              <select class="select inline-input" data-field="difficulty" aria-label="Dificuldade">
+                ${buildLevelOptions(subject.difficulty)}
+              </select>
+            </td>
+            <td>
+              <select class="select inline-input" data-field="content" aria-label="Conteúdo">
+                ${buildLevelOptions(subject.content)}
+              </select>
+            </td>
+            <td style="text-align: center;">
+              <input
+                type="number"
+                class="input inline-input inline-num"
+                data-field="weight"
+                step="0.1"
+                min="0.1"
+                max="20"
+                value="${subject.weight}"
+                aria-label="Peso"
+              />
+            </td>
+            <td style="text-align: center;">
+              <span class="hours-badge" data-hours-badge="${escapeHtml(subject.id)}">${hours}h</span>
+            </td>
+            <td style="text-align: right;">
+              <button
+                type="button"
+                class="btn btn-ghost-danger btn-sm"
+                data-action="delete"
+                title="Remover matéria"
+                aria-label="Remover ${escapeHtml(subject.name)}"
+              >✕</button>
+            </td>
+          </tr>
+        `).join('');
       }
 
-      // =======================================================================
-      // CRONÔMETRO
-      // =======================================================================
-      function formatTime(secs) {
-        const h = Math.floor(secs / 3600);
-        const m = Math.floor((secs % 3600) / 60);
-        const s = secs % 60;
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      // Atualiza apenas as badges de horas e o Fator 1 sem recriar os inputs (não perde o foco)
+      function updateTableHoursOnly() {
+        const metrics = computeCycleMetrics();
+        displayTotalScore.textContent = metrics.totalScore.toFixed(1);
+        metrics.items.forEach(({ subject, hours }) => {
+          const badge = configTableBody.querySelector(`[data-hours-badge="${CSS.escape(subject.id)}"]`);
+          if (badge) badge.textContent = `${hours}h`;
+        });
       }
 
-      function updateTimerUI() {
-        document.getElementById('timer-display').textContent = formatTime(timer.seconds);
-        const btn = document.getElementById('btn-timer-toggle');
-        const dot = document.getElementById('timer-dot');
-        const status = document.getElementById('timer-status');
+      // Delegação de eventos para edição direta na tabela
+      function handleTableFieldUpdate(e) {
+        const field = e.target.dataset && e.target.dataset.field;
+        if (!field) return;
 
-        if (timer.running) {
-          btn.textContent = 'Pausar';
-          dot.classList.remove('hidden');
-          status.textContent = 'Contando hora líquida...';
-        } else {
-          btn.textContent = timer.seconds > 0 ? 'Continuar' : 'Iniciar';
-          dot.classList.add('hidden');
-          status.textContent = timer.seconds > 0 ? 'Pausado' : 'Pronto para iniciar';
-        }
-      }
+        const row = e.target.closest('tr[data-subject-id]');
+        if (!row) return;
+        const subjectId = row.dataset.subjectId;
+        const sub = state.subjects.find(s => s.id === subjectId);
+        if (!sub) return;
 
-      function toggleTimer() {
-        if (state.subjects.length === 0) {
-          showToast('Adicione pelo menos uma matéria antes de iniciar.');
-          return;
-        }
-        if (timer.running) {
-          clearInterval(timer.intervalId);
-          timer.running = false;
-        } else {
-          timer.running = true;
-          timer.intervalId = setInterval(() => {
-            timer.seconds += 1;
-            updateTimerUI();
-            if (timer.seconds > 0 && timer.seconds % 3600 === 0) {
-              showToast('1 hora líquida completada! Registre +1h na matéria.');
-            }
-          }, 1000);
-        }
-        updateTimerUI();
-      }
-
-      function resetTimer() {
-        clearInterval(timer.intervalId);
-        timer.running = false;
-        timer.seconds = 0;
-        updateTimerUI();
-      }
-
-      function logOneHour() {
-        const subId = document.getElementById('timer-subject').value;
-        if (!subId) {
-          showToast('Selecione uma matéria primeiro.');
-          return;
-        }
-        const { items } = computeCycle();
-        const calcItem = items.find((i) => i.id === subId);
-        const rawSub = state.subjects.find((s) => s.id === subId);
-        if (!calcItem || !rawSub) return;
-
-        let nextIdx = -1;
-        for (let i = 0; i < calcItem.hours; i++) {
-          if (!rawSub.checked.includes(i)) {
-            nextIdx = i;
-            break;
+        if (field === 'name') {
+          sub.name = e.target.value;
+        } else if (field === 'difficulty') {
+          sub.difficulty = Math.min(5, Math.max(1, parseInt(e.target.value, 10) || 3));
+        } else if (field === 'content') {
+          sub.content = Math.min(5, Math.max(1, parseInt(e.target.value, 10) || 3));
+        } else if (field === 'weight') {
+          const parsed = parseFloat(e.target.value);
+          if (!Number.isNaN(parsed) && parsed > 0) {
+            sub.weight = Math.min(20, Math.max(0.1, parsed));
           }
         }
 
-        if (nextIdx === -1) {
-          showToast(`"${rawSub.name}" já está concluída neste ciclo!`);
-          return;
-        }
-
-        const today = getTodayKey();
-        if (state.lastStudyDate !== today) {
-          state.todayHours = 0;
-          state.lastStudyDate = today;
-        }
-
-        rawSub.checked.push(nextIdx);
-        state.todayHours += 1;
         saveState();
-        renderCycleView();
-        showToast(`+1h registrada em ${rawSub.name}!`);
-
-        if (timer.seconds >= 3600) {
-          timer.seconds -= 3600;
-        } else {
-          resetTimer();
-        }
-        updateTimerUI();
+        updateTableHoursOnly();
+        renderDailySummary();
+        renderTimerSelect();
       }
 
-      // =======================================================================
-      // BACKUP & RESET GERAL
-      // =======================================================================
-      function exportBackup() {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `cicloflex-backup-${getTodayKey()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Backup exportado com sucesso!');
-      }
+      configTableBody.addEventListener('input', handleTableFieldUpdate);
+      configTableBody.addEventListener('change', handleTableFieldUpdate);
 
-      function importBackup(file) {
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          try {
-            const parsed = JSON.parse(e.target.result);
-            if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.subjects)) {
-              throw new Error('Estrutura inválida');
-            }
-            state = Object.assign(createDefaultState(), parsed);
-            saveState();
-            applyTheme();
-            setActiveTab(state.activeTab || 'ciclo');
-            showToast('Backup importado com sucesso!');
-          } catch (err) {
-            showToast('Arquivo JSON inválido. Verifique o backup.');
-          }
-        };
-        reader.readAsText(file);
-      }
+      configTableBody.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-action="delete"]');
+        if (!delBtn) return;
+        const row = delBtn.closest('tr[data-subject-id]');
+        if (!row) return;
+        const subjectId = row.dataset.subjectId;
+        const sub = state.subjects.find(s => s.id === subjectId);
+        if (!sub) return;
 
-      function performFactoryReset() {
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch (err) {
-          console.error('Erro ao limpar localStorage:', err);
-        }
-        resetTimer();
-        state = createDefaultState();
-        saveState();
-        applyTheme();
-        setActiveTab('ciclo');
-        showToast('Reset geral concluído! Aplicativo restaurado.');
-      }
-
-      function loadPreset(key) {
-        if (key === 'clear') {
-          state.subjects = [];
-          saveState();
-          renderConfigTable();
-          renderCycleView();
-          showToast('Lista de matérias limpa.');
-          return;
-        }
-        const preset = PRESETS[key];
-        if (!preset) return;
-        state.subjects = JSON.parse(JSON.stringify(preset.subjects));
-        state.factor2 = preset.factor2;
+        state.subjects = state.subjects.filter(s => s.id !== subjectId);
         saveState();
         renderConfigTable();
-        renderCycleView();
-        showToast(key === 'espcex' ? 'Preset EsPCEx carregado!' : 'Preset ENEM carregado!');
-      }
-
-      // =======================================================================
-      // MODAL & TOASTS
-      // =======================================================================
-      function openConfirmModal(title, message, onConfirm, opts = {}) {
-        document.getElementById('modal-title').textContent = title;
-        document.getElementById('modal-message').textContent = message;
-        modalCallback = onConfirm;
-
-        const confirmBtn = document.getElementById('modal-confirm');
-        confirmBtn.textContent = opts.confirmText || 'Confirmar';
-        confirmBtn.className = opts.destructive
-          ? 'btn btn-danger btn-sm'
-          : 'btn btn-primary btn-sm';
-
-        document.getElementById('confirm-modal').classList.remove('hidden');
-      }
-
-      function closeConfirmModal() {
-        document.getElementById('confirm-modal').classList.add('hidden');
-        modalCallback = null;
-      }
-
-      function showToast(msg) {
-        const container = document.getElementById('toast-container');
-        const el = document.createElement('div');
-        el.className = 'toast';
-        el.textContent = msg;
-        container.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transition = 'opacity 0.2s ease';
-          setTimeout(() => el.remove(), 220);
-        }, 3000);
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      // =======================================================================
-      // INICIALIZAÇÃO & EVENT LISTENERS (DELEGAÇÃO LIMPA)
-      // =======================================================================
-      document.addEventListener('DOMContentLoaded', () => {
-        loadState();
-        applyTheme();
-        setActiveTab(state.activeTab || 'ciclo');
-        updateTimerUI();
-
-        // Abas (desktop e mobile)
-        document.querySelectorAll('.nav-tab').forEach((btn) => {
-          btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
-        });
-
-        // Botão rápido "Editar Matérias"
-        document.getElementById('btn-go-config').addEventListener('click', () => setActiveTab('config'));
-
-        // Menu 3 pontos (⋮)
-        document.getElementById('btn-more-menu').addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleDropdown();
-        });
-
-        document.addEventListener('click', (e) => {
-          if (!e.target.closest('.menu-wrapper')) {
-            closeDropdown();
-          }
-        });
-
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') {
-            closeDropdown();
-            closeConfirmModal();
-          }
-        });
-
-        // Itens do Menu 3 pontos
-        document.getElementById('menu-theme').addEventListener('click', () => {
-          state.theme = state.theme === 'dark' ? 'light' : 'dark';
-          applyTheme();
-          saveState();
-          closeDropdown();
-        });
-
-        document.getElementById('menu-export').addEventListener('click', () => {
-          closeDropdown();
-          exportBackup();
-        });
-
-        document.getElementById('menu-import').addEventListener('click', () => {
-          closeDropdown();
-          document.getElementById('input-import-file').click();
-        });
-
-        document.getElementById('input-import-file').addEventListener('change', (e) => {
-          importBackup(e.target.files[0]);
-          e.target.value = '';
-        });
-
-        document.getElementById('menu-factory-reset').addEventListener('click', () => {
-          closeDropdown();
-          openConfirmModal(
-            'Reset Geral',
-            'Isso apagará todo o seu progresso salvo (quadradinhos, horas de hoje, ciclos concluídos, cronômetro e matérias personalizadas) e restaurará o padrão de fábrica. Deseja continuar?',
-            performFactoryReset,
-            { destructive: true, confirmText: 'Sim, apagar tudo' }
-          );
-        });
-
-        // Cronômetro
-        document.getElementById('btn-timer-toggle').addEventListener('click', toggleTimer);
-        document.getElementById('btn-timer-reset').addEventListener('click', resetTimer);
-        document.getElementById('btn-log-hour').addEventListener('click', logOneHour);
-
-        // Meta Mínima Diária
-        document.getElementById('input-daily-goal').addEventListener('change', (e) => {
-          state.dailyGoal = Math.max(1, Math.min(16, parseInt(e.target.value, 10) || 2));
-          renderDailyGoal();
-          saveState();
-        });
-
-        // Resetar Ciclo
-        document.getElementById('btn-reset-cycle').addEventListener('click', () => {
-          openConfirmModal(
-            'Resetar Ciclo de Estudos?',
-            'Isso limpará apenas as marcações dos quadradinhos e somará +1 em Ciclos Concluídos.',
-            () => {
-              state.subjects.forEach((s) => { s.checked = []; });
-              state.cyclesCompleted += 1;
-              saveState();
-              renderCycleView();
-              showToast(`Ciclo #${state.cyclesCompleted} concluído! Novo ciclo iniciado.`);
-            }
-          );
-        });
-
-        // Delegação de cliques nos quadradinhos (Meu Ciclo)
-        document.getElementById('cycle-cards-grid').addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-action="toggle-box"]');
-          if (!btn) return;
-          const subId = btn.dataset.subjectId;
-          const idx = parseInt(btn.dataset.boxIndex, 10);
-          const sub = state.subjects.find((s) => s.id === subId);
-          if (!sub || Number.isNaN(idx)) return;
-
-          const today = getTodayKey();
-          if (state.lastStudyDate !== today) {
-            state.todayHours = 0;
-            state.lastStudyDate = today;
-          }
-
-          const pos = sub.checked.indexOf(idx);
-          if (pos >= 0) {
-            sub.checked.splice(pos, 1);
-            state.todayHours = Math.max(0, state.todayHours - 1);
-          } else {
-            sub.checked.push(idx);
-            state.todayHours += 1;
-          }
-
-          saveState();
-          renderCycleView();
-        });
-
-        // Botões do estado vazio
-        document.getElementById('btn-empty-espcex').addEventListener('click', () => loadPreset('espcex'));
-        document.getElementById('btn-empty-enem').addEventListener('click', () => loadPreset('enem'));
-
-        // Fator 2 (Slider + Input)
-        const factorInput = document.getElementById('input-factor2');
-        const factorSlider = document.getElementById('slider-factor2');
-
-        factorInput.addEventListener('input', (e) => {
-          const val = Math.max(20, Math.min(150, parseInt(e.target.value, 10) || 60));
-          state.factor2 = val;
-          factorSlider.value = val;
-          updateConfigCalculatedBadges();
-          saveState();
-        });
-
-        factorSlider.addEventListener('input', (e) => {
-          const val = parseInt(e.target.value, 10) || 60;
-          state.factor2 = val;
-          factorInput.value = val;
-          updateConfigCalculatedBadges();
-          saveState();
-        });
-
-        // Presets na aba Configurar
-        document.getElementById('btn-preset-espcex').addEventListener('click', () => loadPreset('espcex'));
-        document.getElementById('btn-preset-enem').addEventListener('click', () => loadPreset('enem'));
-        document.getElementById('btn-preset-clear').addEventListener('click', () => {
-          openConfirmModal(
-            'Limpar todas as matérias?',
-            'Isso removerá todas as matérias da lista para você começar do zero.',
-            () => loadPreset('clear'),
-            { destructive: true, confirmText: 'Limpar tudo' }
-          );
-        });
-
-        // Formulário "+ Adicionar Nova Matéria"
-        document.getElementById('form-add-subject').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const nameInput = document.getElementById('new-name');
-          const name = nameInput.value.trim();
-          if (!name) return;
-
-          const difficulty = parseInt(document.getElementById('new-diff').value, 10) || 3;
-          const content = parseInt(document.getElementById('new-content').value, 10) || 3;
-          const weight = Math.max(0.1, parseFloat(document.getElementById('new-weight').value) || 1);
-
-          state.subjects.push({
-            id: `sub-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-            name,
-            difficulty,
-            content,
-            weight,
-            checked: []
-          });
-
-          nameInput.value = '';
-          saveState();
-          renderConfigTable();
-          showToast(`"${name}" adicionada ao ciclo!`);
-        });
-
-        // Delegação de eventos na tabela de edição direta (SEM perder foco!)
-        const configTbody = document.getElementById('config-table-body');
-
-        configTbody.addEventListener('input', (e) => {
-          const target = e.target;
-          const field = target.dataset.field;
-          const subId = target.dataset.subjectId;
-          if (!field || !subId) return;
-
-          const sub = state.subjects.find((s) => s.id === subId);
-          if (!sub) return;
-
-          if (field === 'name') {
-            sub.name = target.value;
-            saveState();
-          } else if (field === 'weight') {
-            const parsed = parseFloat(target.value);
-            if (!Number.isNaN(parsed) && parsed >= 0.1) {
-              sub.weight = parsed;
-              updateConfigCalculatedBadges();
-              saveState();
-            }
-          }
-        });
-
-        configTbody.addEventListener('change', (e) => {
-          const target = e.target;
-          const field = target.dataset.field;
-          const subId = target.dataset.subjectId;
-          if (!field || !subId) return;
-
-          const sub = state.subjects.find((s) => s.id === subId);
-          if (!sub) return;
-
-          if (field === 'difficulty' || field === 'content') {
-            sub[field] = Math.max(1, Math.min(5, parseInt(target.value, 10) || 1));
-            updateConfigCalculatedBadges();
-            saveState();
-          }
-        });
-
-        configTbody.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-action="remove-subject"]');
-          if (!btn) return;
-          const subId = btn.dataset.subjectId;
-          const sub = state.subjects.find((s) => s.id === subId);
-          if (!sub) return;
-
-          state.subjects = state.subjects.filter((s) => s.id !== subId);
-          saveState();
-          renderConfigTable();
-          showToast(`"${sub.name || 'Matéria'}" removida.`);
-        });
-
-        // Modal de confirmação
-        document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
-        document.getElementById('modal-confirm').addEventListener('click', () => {
-          if (typeof modalCallback === 'function') modalCallback();
-          closeConfirmModal();
-        });
-        document.getElementById('confirm-modal').addEventListener('click', (e) => {
-          if (e.target === e.currentTarget) closeConfirmModal();
-        });
+        renderDailySummary();
+        renderTimerSelect();
+        showToast(`Matéria "${sub.name}" removida.`);
       });
+
+      // =======================================================================
+      // INICIALIZAÇÃO
+      // =======================================================================
+      function renderAll() {
+        updateTimerUI();
+        renderCycleView();
+        renderConfigTable();
+      }
+
+      applyTheme();
+      setActiveTab(state.activeTab);
+      renderAll();
+
+      if (loadResult.migrated) {
+        showToast('Seu progresso anterior foi recuperado automaticamente!');
+      }
     })();
   </script>
 </body>
